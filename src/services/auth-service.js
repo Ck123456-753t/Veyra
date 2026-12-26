@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Session } from '../models/Session.js';
 import { Merchant } from '../models/Merchant.js';
+import { ensureMerchantPaymentNumber } from './merchant-number-service.js';
 import mongoose from 'mongoose';
 import { createAccountAndWallet } from './account-service.js';
 import { hashToken, randomNumericCode, randomToken } from '../utils/ids.js';
@@ -32,6 +33,7 @@ export async function registerUser({ fullName, phone, email, password, role = 'C
           verificationStatus: 'SUBMITTED',
           isLive: false
         }], { session });
+        await ensureMerchantPaymentNumber(merchant, { session });
       }
       result = { user, account, wallet, merchant };
     });

@@ -11,6 +11,7 @@ import accounts from './accounts.js';
 import support from './support.js';
 import webhooks from './webhooks.js';
 import ledger from './ledger.js';
+import cards from './cards.js';
 
 const router = Router();
 router.use('/auth', auth);
@@ -27,4 +28,5 @@ router.use('/account', accounts);
 router.use('/support', support);
 router.use('/webhooks', webhooks);
 router.use('/ledger', ledger);
+router.use('/cards', cards);
 export default router;

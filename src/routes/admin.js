@@ -16,6 +16,7 @@ import { RiskEvent } from '../models/RiskEvent.js';
 import { runWalletReconciliation } from '../services/reconciliation-service.js';
 import { initiateApprovedWithdrawal, reviewWithdrawal } from '../services/withdrawal-service.js';
 import { env } from '../config/env.js';
+import { ensureMerchantPaymentNumber } from '../services/merchant-number-service.js';
 
 const router = Router();
 router.use(requireAuth, requireRoles('FOUNDER', 'ADMINISTRATOR'), requireAdminMfa);
@@ -48,6 +49,9 @@ router.get('/merchants', async (_req, res) => res.json({ merchants: await Mercha
 router.patch('/merchants/:id/verification', validate(z.object({ status: z.enum(['UNDER_REVIEW', 'APPROVED', 'REJECTED']), reason: z.string().trim().max(500).optional() })), async (req, res) => {
   const merchant = await Merchant.findById(req.params.id);
   if (!merchant) return res.status(404).json({ error: { code: 'MERCHANT_NOT_FOUND', message: 'Merchant not found' } });
+  if (req.body.status === 'APPROVED') {
+    await ensureMerchantPaymentNumber(merchant);
+  }
   merchant.verificationStatus = req.body.status;
   merchant.isLive = req.body.status === 'APPROVED';
   await merchant.save();
@@ -59,6 +63,9 @@ router.patch('/merchants/:id/status', validate(z.object({ status: z.enum(['ACTIV
   if (!merchant) return res.status(404).json({ error: { code: 'MERCHANT_NOT_FOUND', message: 'Merchant not found' } });
   const account = await Account.findById(merchant.accountId);
   if (!account) return res.status(404).json({ error: { code: 'ACCOUNT_NOT_FOUND', message: 'Merchant account not found' } });
+  if (req.body.status === 'ACTIVE' && merchant.verificationStatus === 'APPROVED') {
+    await ensureMerchantPaymentNumber(merchant);
+  }
   account.status = req.body.status;
   merchant.isLive = req.body.status === 'ACTIVE' && merchant.verificationStatus === 'APPROVED';
   await account.save();

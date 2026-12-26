@@ -6,17 +6,39 @@ import { parseMinorAmount } from '../utils/money.js';
 import { createInternalPayment, getPaymentAuthorization, reversePayment } from '../services/payment-service.js';
 import { Payment } from '../models/Payment.js';
 import { Account } from '../models/Account.js';
+import { Merchant } from '../models/Merchant.js';
 import { verifyTransactionPin } from '../services/security-service.js';
 
 const router = Router();
 router.use(requireAuth);
-const paymentSchema = z.object({ merchantId: z.string().min(12), amount: z.string(), description: z.string().trim().max(240).optional(), pin: z.string().regex(/^\d{6}$/) });
+const paymentSchema = z.object({ paymentNumber: z.string().regex(/^\d{6}$/), amount: z.string(), pin: z.string().regex(/^\d{6}$/) });
 
 router.post('/', validate(paymentSchema), async (req, res) => {
   if (req.user.role !== 'CUSTOMER') return res.status(403).json({ error: { code: 'CUSTOMER_ONLY', message: 'Only customers can make merchant payments' } });
   await verifyTransactionPin({ userId: req.user._id, pin: req.body.pin, action: 'PAYMENT_AUTHORIZED' });
   const amountMinor = parseMinorAmount(req.body.amount, 'KES');
-  const result = await createInternalPayment({ userId: req.user._id, merchantId: req.body.merchantId, amountMinor, description: req.body.description, idempotencyKey: req.get('Idempotency-Key') });
+
+  const merchant = await Merchant.findOne({
+    paymentNumber: req.body.paymentNumber,
+    verificationStatus: 'APPROVED',
+    isLive: true
+  });
+
+  if (!merchant) {
+    return res.status(404).json({
+      error: {
+        code: 'MERCHANT_NOT_FOUND',
+        message: 'This merchant payment number is invalid or unavailable'
+      }
+    });
+  }
+
+  const result = await createInternalPayment({
+    userId: req.user._id,
+    merchantId: merchant._id,
+    amountMinor,
+    idempotencyKey: req.get('Idempotency-Key')
+  });
   res.status(result.idempotent ? 200 : 201).json({ payment: result.payment, idempotent: result.idempotent });
 });
 

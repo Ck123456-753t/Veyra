@@ -4,6 +4,7 @@ import { Merchant } from '../models/Merchant.js';
 import { Account } from '../models/Account.js';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validate } from '../middleware/validate.js';
+import { ensureMerchantPaymentNumber } from '../services/merchant-number-service.js';
 
 const router = Router();
 router.get('/profile', requireAuth, async (req, res) => {
@@ -31,7 +32,13 @@ router.get('/:id', async (req, res) => {
 router.post('/register', requireAuth, validate(z.object({ businessName: z.string().trim().min(2).max(160), tradingName: z.string().trim().max(160).optional(), category: z.string().trim().min(2).max(80), description: z.string().trim().max(500).optional() })), async (req, res) => {
   if (req.user.role !== 'MERCHANT') return res.status(403).json({ error: { code: 'MERCHANT_ONLY', message: 'Only merchant accounts may update merchant registration' } });
   const account = await Account.findOne({ userId: req.user._id, kind: 'MERCHANT' });
-  const merchant = await Merchant.findOneAndUpdate({ accountId: account._id }, { ...req.body, verificationStatus: 'SUBMITTED', isLive: false }, { new: true, upsert: true, runValidators: true });
+  if (!account) return res.status(404).json({ error: { code: 'MERCHANT_ACCOUNT_NOT_FOUND', message: 'Merchant account not found' } });
+  const merchant = await Merchant.findOneAndUpdate(
+    { accountId: account._id },
+    { $set: { ...req.body, verificationStatus: 'SUBMITTED', isLive: false }, $setOnInsert: { accountId: account._id } },
+    { new: true, upsert: true, runValidators: true }
+  );
+  await ensureMerchantPaymentNumber(merchant);
   res.status(201).json({ merchant });
 });
 

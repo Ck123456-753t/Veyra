@@ -28,9 +28,9 @@ async function existingIdempotentPayment(userId, key, hash) {
   return payment;
 }
 
-export async function createInternalPayment({ userId, merchantId, amountMinor, currency = 'KES', description, idempotencyKey }) {
+export async function createInternalPayment({ userId, merchantId, amountMinor, currency = 'KES', idempotencyKey }) {
   if (!idempotencyKey || idempotencyKey.length < 12 || idempotencyKey.length > 120) throw new AppError(400, 'IDEMPOTENCY_REQUIRED', 'Provide an Idempotency-Key header');
-  const payload = { merchantId, amountMinor, currency, description: description || '' };
+  const payload = { merchantId, amountMinor, currency };
   const hash = requestHash(payload);
   const previous = await existingIdempotentPayment(userId, idempotencyKey, hash);
   if (previous) return { payment: previous, idempotent: true };
@@ -66,7 +66,7 @@ export async function createInternalPayment({ userId, merchantId, amountMinor, c
       if (journal.idempotent) return { payment: await Payment.findOne({ ledgerTransactionId: journal.ledgerTransaction._id }).session(session), idempotent: true };
       const [payment] = await Payment.create([{
         _id: paymentId, reference: journal.ledgerTransaction.reference, customerAccountId: currentCustomerAccount._id,
-        merchantAccountId: currentMerchantAccount._id, ledgerTransactionId: journal.ledgerTransaction._id, amountMinor, currency, description,
+        merchantAccountId: currentMerchantAccount._id, ledgerTransactionId: journal.ledgerTransaction._id, amountMinor, currency,
         authorizationMethod: 'TRANSACTION_PIN', authorizedAt: new Date(), authorizedBy: userId
       }], { session });
       const customer = await User.findById(userId).session(session);

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const merchantSchema = new mongoose.Schema({
+  paymentNumber: { type: String, minlength: 6, maxlength: 6, match: /^\d{6}$/, unique: true, sparse: true, index: true },
   accountId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true, unique: true, index: true },
   businessName: { type: String, required: true, trim: true, maxlength: 160 },
   tradingName: { type: String, trim: true, maxlength: 160 },

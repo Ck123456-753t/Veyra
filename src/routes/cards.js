@@ -8,7 +8,7 @@ import { CardApplication } from '../models/CardApplication.js';
 const router = Router();
 
 const applicationSchema = z.object({
-  cardType: z.enum(['VIRTUAL', 'PHYSICAL'])
+  cardType: z.literal('VIRTUAL')
 }).strict();
 
 router.use(requireAuth);
@@ -44,9 +44,10 @@ router.get('/', async (req, res) => {
 
   res.json({
     issuanceAvailable: false,
+    applicationsEnabled: true,
     providerConfigured: false,
     applications,
-    message: 'Card issuance is not yet available. Your application is recorded for future processing.'
+    message: 'Virtual card requests are open. Actual Visa card issuance will become available after an authorised issuer is connected.'
   });
 });
 
@@ -90,7 +91,8 @@ router.post(
           createdAt: application.createdAt
         },
         issuanceAvailable: false,
-        message: 'Your card request has been recorded. This is not a card approval or issuance.'
+        applicationsEnabled: true,
+        message: 'Your virtual card request has been recorded. This is not a card approval or issuance.'
       });
     } catch (error) {
       if (error?.code === 11000) {
